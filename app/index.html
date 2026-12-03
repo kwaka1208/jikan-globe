@@ -128,6 +128,7 @@ h2 .mk{width:12px;height:12px;border-radius:50%;flex:none;border:2px solid #fff;
 .cats button{min-height:40px;padding:0 13px;border-radius:999px;border:1px solid #ffffff40;background:transparent;color:#c9d3ee;font-size:14px;font-weight:700}
 .cats button[aria-pressed=true]{background:#ffffff26;border-color:#ffffffaa;color:#fff}
 .cats button[aria-pressed=true]::before{content:"✓ "}
+.cats .n{margin-left:6px;font-weight:400;font-size:13px;opacity:.85}.cats .n:empty{display:none}
 .copy{margin:10px 0 0;text-align:right;font-size:12px;line-height:1.4;color:#c9d3ee}
 .copy a{color:inherit;text-decoration:none}
 .copy a:hover{text-decoration:underline}
@@ -244,7 +245,7 @@ const I18N={
   globe:'回せる地球儀。白い点は世界のできごと、赤い点は日本のできごと',zin:'大きくする',zout:'小さくする',back1:'1年もどる',fwd1:'1年すすむ',year:'年',cats:'出すできごとの種類',play:'時間を進める',pause:'止める',
   langb:'English',langl:'en',show:'出すもの',japan:'日本',world:'そのころ世界では',inC:c=>`${c}では`,selected:'えらんだできごと',
   win:(w,n)=>`前後${w}年のできごとを表示中（${n}件）`,more:n=>`もっと見る（あと${n}件）`,textLoading:'説明を読みこみ中…',
-  rel:(d,edge)=>(d===0?'この年':d<0?`${-d}年前`:`${d}年後`)+(edge==='end'?'に終わり':edge==='start'?'に始まり':''),
+  rel:(d,edge,ap)=>{const n=roughN(d,ap);return(n===0?(ap?'このころ':'この年'):d<0?`${ap?'約':''}${n}年前`:`${ap?'約':''}${n}年後`)+(edge==='end'?'に終わり':edge==='start'?'に始まり':'')},
   eraTag:e=>`日本は${e}`,link:'日本とつながり',un:'未確認',moreLink:'くわしく：',srcLabel:'出典：',wp:t=>`ウィキペディア「${t}」`,article:'記事',
   jpEmpty:'このころの日本のできごとは、まだ入っていません。いちばん近いのは…',cEmptyNear:c=>`このころの${c}のできごとは、まだ入っていません。近い時代では…`,cEmpty:c=>`${c}のできごとは、まだ入っていません。`,wEmpty:'この時代のできごとは、まだ少ないです。近い時代では…',
   gen:d=>` データの作成日：${d}。`,err:'データを読みこめませんでした。ページを開き直してください。',errFile:'データを読みこめませんでした。ファイルを直接開いたときは、ローカルのサーバー（例：npx serve app）から開いてください。'},
@@ -252,11 +253,13 @@ const I18N={
   globe:'A globe you can spin. White dots are world events, red dots are events in Japan',zin:'Zoom in',zout:'Zoom out',back1:'Back 1 year',fwd1:'Forward 1 year',year:'Year',cats:'Kinds of events to show',play:'Play',pause:'Pause',
   langb:'日本語',langl:'ja',show:'Show',japan:'Japan',world:'Meanwhile in the world',inC:c=>`In ${THE.has(c)?'the ':''}${c}`,selected:'Selected event',
   win:(w,n)=>`Showing events within ${w} years (${n})`,more:n=>`Show more (${n} left)`,textLoading:'Loading description…',
-  rel:(d,edge)=>{const n=Math.abs(d),yrs=`${n} year${n===1?'':'s'}`;const v=edge==='end'?'ended ':edge==='start'?'began ':'';return d===0?(v?v+'this year':'this year'):`${v}${yrs} ${d<0?(v?'before':'earlier'):'later'}`},
+  rel:(d,edge,ap)=>{const n=roughN(d,ap),yrs=`${ap?'about ':''}${n} year${n===1?'':'s'}`;const v=edge==='end'?'ended ':edge==='start'?'began ':'';const now=ap?'around this time':'this year';return n===0?(v?v+now:now):`${v}${yrs} ${d<0?(v?'before':'earlier'):'later'}`},
   eraTag:e=>`Japan: ${e}`,link:'Linked to Japan',un:'Unverified',moreLink:'More: ',srcLabel:'Source: ',wp:t=>`Wikipedia “${t}”`,article:'article',
   jpEmpty:'No events in Japan from this time yet. The nearest one is…',cEmptyNear:c=>`No events in ${THE.has(c)?'the ':''}${c} from this time yet. From nearby times…`,cEmpty:c=>`No events in ${THE.has(c)?'the ':''}${c} yet.`,wEmpty:'Only a few events from this time so far. From nearby times…',
   gen:d=>` Data generated: ${d}.`,err:'Could not load the data. Please reload the page.',errFile:'Could not load the data. If you opened the file directly, open it from a local server instead (e.g. npx serve app).'}};
 const T=k=>I18N[LANG][k];
+// およその年（ごろ）のできごとは、年の差を細かく言わない。10年未満は「このころ」、それ以上は10年単位に丸める
+const roughN=(d,ap)=>{const n=Math.abs(d);return!ap?n:n<10?0:Math.round(n/10)*10};
 // 英語で the をつける国名（見出しの「In the United Kingdom」など）
 const THE=new Set(['United States','United Kingdom','Netherlands','Philippines','Bahamas','DR Congo','Central African Republic','Dominican Republic','United Arab Emirates','Solomon Islands','Falkland Islands','Gambia']);
 const jn=n=>LANG==='en'?EN_C[n]||n:JA[n]||n;
@@ -280,7 +283,7 @@ const ZMIN=1,ZMAX=4; // 拡大率の下限・上限
 const ZOOM_TIER=[[1.5,2],[2.4,3],[Infinity,4]]; // 拡大率がこれ未満なら、この tier まで出す
 const FEW=150;          // 地球儀に出る点がこれより少なければ、もう1段細かい tier まで出す
 const CELL=18;          // 点をまとめる升目の大きさ（px）
-const LIST_N={jp:3,w:6}; // リストの最初の件数。「もっと見る」で同じ数ずつ増やす
+const LIST_N={jp:5,w:6}; // リストの最初の件数。「もっと見る」で同じ数ずつ増やす
 
 // ---- 状態 ----
 const S={year:1868,country:'Japan',ev:null,rot:[-138,-36,0],zoom:1,cats:new Set(),more:{jp:0,w:0},all:location.hash==='#all'};
@@ -321,7 +324,7 @@ function needChunks(lo,hi){
  for(const c of META.chunks){
   if(c.to<lo||c.from>hi||chunkState.has(c.file))continue;
   chunkState.set(c.file,'loading');
-  fetch('data/'+c.file).then(r=>{if(!r.ok)throw r.status;return r.json()}).then(list=>{add(list);chunkState.set(c.file,'done');update()})
+  fetch('data/'+c.file).then(r=>{if(!r.ok)throw r.status;return r.json()}).then(list=>{add(list);chunkState.set(c.file,'done');if(!openPending())update()})
    .catch(()=>chunkState.delete(c.file));
   if(LANG==='en')needEn(c.file);
  }
@@ -431,12 +434,15 @@ function tap([x,y]){
   if(f){S.country=f.properties.n;S.ev=null;resetMore();update();return}}
  S.country=null;S.ev=null;resetMore();update();
 }
-function pickEvent(i,move){S.ev=i;S.country=E[i].c||null;needText(E[i]);if(move)flyTo(E[i].lo,E[i].la);update()}
+let pendingEv=null;
+function openPending(){const e=pendingEv&&byId.get(pendingEv);if(!e)return false;pendingEv=null;
+ if(!S.cats.has(e.cat)){S.cats.add(e.cat);renderCats()}pickEvent(e.i,true);return true}
+function pickEvent(i,move){if(pendingEv&&E[i].id!==pendingEv)pendingEv=null;S.ev=i;S.country=E[i].c||null;needText(E[i]);if(move)flyTo(E[i].lo,E[i].la);update()}
 $('home').onclick=()=>{S.country='Japan';S.ev=null;resetMore();flyTo(138,36);update()};
 
 // ---- 年のつまみ ----
 const slider=$('slider');
-function setYear(y,fromSlider){S.year=fixY(y);S.ev=null;resetMore();if(!fromSlider)slider.value=y2p(S.year);update()}
+function setYear(y,fromSlider){if(fromSlider||timer)pendingEv=null;S.year=fixY(y);S.ev=null;resetMore();if(!fromSlider)slider.value=y2p(S.year);update()}
 slider.addEventListener('input',()=>setYear(p2y(+slider.value),true));
 document.querySelectorAll('.step').forEach(b=>b.onclick=()=>{stop();let y=S.year+(+b.dataset.s);if(S.year>0&&y<=0)y--;if(S.year<0&&y>=0)y++;setYear(y)});
 let timer=null;const playB=$('play');
@@ -455,16 +461,16 @@ $('eras').addEventListener('click',ev=>{const b=ev.target.closest('button');if(b
 
 // ---- カテゴリの絞り込み ----
 // データには残したまま、アプリでは選べないようにするカテゴリと、最初に出すカテゴリ
-const CAT_OFF=new Set(['city']),CAT_DEFAULT=['politics'];
+const CAT_OFF=new Set(['city']),CAT_DEFAULT=['politics','war','disaster','sports_culture','science'];
 function renderCats(){
- $('cats').innerHTML=`<span>${T('show')}</span>`+Object.entries(META.categories).filter(([k])=>!CAT_OFF.has(k)).map(([k,v])=>`<button data-c="${esc(k)}" aria-pressed="${S.cats.has(k)}">${esc(LANG==='en'&&v.label_en||v.label)}</button>`).join('');
+ $('cats').innerHTML=`<span>${T('show')}</span>`+Object.entries(META.categories).filter(([k])=>!CAT_OFF.has(k)).map(([k,v])=>`<button data-c="${esc(k)}" aria-pressed="${S.cats.has(k)}">${esc(LANG==='en'&&v.label_en||v.label)}<span class="n"></span></button>`).join('');
 }
 $('cats').addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;const c=b.dataset.c;S.cats.has(c)?S.cats.delete(c):S.cats.add(c);b.setAttribute('aria-pressed',S.cats.has(c));
  if(S.ev!=null&&!S.cats.has(E[S.ev].cat))S.ev=null;resetMore();update()});
 
 // ---- 右のパネル ----
 function resetMore(){S.more.jp=0;S.more.w=0}
-function card(e,opt={}){const end=nearEnd(e,S.year),d=gap(end?e.ye:e.y,S.year),rel=I18N[LANG].rel(d,hasEnd(e)?(end?'end':'start'):null);
+function card(e,opt={}){const end=nearEnd(e,S.year),d=gap(end?e.ye:e.y,S.year),rel=I18N[LANG].rel(d,hasEnd(e)?(end?'end':'start'):null,!!e.a);
  let body='';
  if(opt.d){const t=TEXTS[LANG][e.id],wd=e.src!=='seed'&&e.id.startsWith('Q')?`<a href="https://www.wikidata.org/wiki/${esc(e.id)}" target="_blank" rel="noopener noreferrer">Wikidata ${esc(e.id)}</a>`:'';
   body=t===undefined?`<p class="empty">${T('textLoading')}</p>`:t&&t.x?`<p>${esc(t.x)}</p>`:'';
@@ -492,6 +498,9 @@ function update(){
  while(maxTier<4&&count(maxTier)<FEW)maxTier++;
  if(maxTier>=3||(S.country&&S.country!=='Japan'))needChunks(y-w,y+w);
  cand=pool.filter(e=>e.tr<=maxTier);
+ // カテゴリのボタンに、いまの年の前後にある件数を出す（出していないカテゴリにも何があるかわかるように）
+ const perCat={};for(const e of E)if(inw(e)&&e.tr<=maxTier)perCat[e.cat]=(perCat[e.cat]||0)+1;
+ document.querySelectorAll('#cats button').forEach(b=>{b.querySelector('.n').textContent=(perCat[b.dataset.c]||0).toLocaleString(LANG)});
 
  $('yr').textContent=yl(y);$('era').textContent=era;
  $('winnote').textContent=T('win')(w,cand.length.toLocaleString(LANG));
@@ -511,7 +520,18 @@ function update(){
  const shown=S.ev!=null&&document.querySelector(`.info .list .ev[data-i="${S.ev}"]`);
  $('detail').innerHTML=S.ev!=null&&!shown?`<h2>${T('selected')}</h2>`+card(E[S.ev],{d:1}):'';
  draw();
+ saveURL();
 }
+// いまの画面（年・えらんだできごと・出すカテゴリ）をURLに書く。共有したURLで同じ画面が開く
+// 再生中は何度も呼ばれるので、まとめて書く（Safari は replaceState を短い間に何度も呼ぶと止める）
+let urlTimer=null;
+function saveURL(){clearTimeout(urlTimer);urlTimer=setTimeout(()=>{
+ const u=new URL(location.href),q=u.searchParams;
+ q.set('year',S.year);
+ if(S.ev!=null)q.set('ev',E[S.ev].id);else q.delete('ev');
+ const cats=[...S.cats].sort().join(','),def=[...CAT_DEFAULT].sort().join(',');
+ if(cats!==def)q.set('cats',cats||'none');else q.delete('cats');
+ u.search=q.toString().replace(/%2C/g,',');history.replaceState(null,'',u)},400)}
 document.querySelector('.info').addEventListener('click',ev=>{
  const m=ev.target.closest('.more');if(m){S.more[m.dataset.more]++;update();return}
  if(ev.target.closest('a'))return;
@@ -546,7 +566,10 @@ const getJSON=u=>fetch(u).then(r=>{if(!r.ok)throw new Error(u+' '+r.status);retu
 if(LANG==='en')needEn('index-tier12.json');
 Promise.all([getJSON('countries.json'),getJSON('data/meta.json'),getJSON('data/index-tier12.json')]).then(([raw,meta,index])=>{
  META=meta;
- for(const k of CAT_DEFAULT)if(meta.categories[k])S.cats.add(k);
+ // ?cats=war,politics で出すカテゴリを指定できる（none ですべて消す）。なければ CAT_DEFAULT
+ const qs=new URLSearchParams(location.search),qc=qs.get('cats');
+ const cats=qc==null?CAT_DEFAULT:qc.split(',');
+ for(const k of cats)if(meta.categories[k]&&!CAT_OFF.has(k))S.cats.add(k);
  applyLang();
  
  C=raw.map(o=>({type:'Feature',properties:{n:o.n},geometry:o.g}));
@@ -556,10 +579,13 @@ Promise.all([getJSON('countries.json'),getJSON('data/meta.json'),getJSON('data/i
  $('loading').remove();
  new ResizeObserver(size).observe(host);
  // ?year=1868 で始めの年を指定できる。紀元前はマイナス（?year=-490 は紀元前490年）。範囲外は端に寄せる
- const qy=Number.parseInt(new URLSearchParams(location.search).get('year'),10);
+ const qy=Number.parseInt(qs.get('year'),10);
  setYear(Number.isFinite(qy)?qy:1868);
- const first=E.find(e=>e.y===S.year&&e.jp&&e.src==='seed')||E.find(e=>e.y===S.year&&e.jp);
+ // ?ev=Q234188 でできごとを選んだ状態で開く。tier 3〜4 のものはチャンクを読んでから選ぶ
+ const first=E.find(e=>e.y===S.year&&e.jp&&e.src==='seed'&&shownCat(e))||E.find(e=>e.y===S.year&&e.jp&&shownCat(e));
  if(first)pickEvent(first.i,false);
+ const qe=qs.get('ev');
+ if(qe){pendingEv=qe;needChunks(S.year-win(S.year),S.year+win(S.year));openPending()}
 }).catch(err=>{console.error(err);$('loading').textContent=T('err');
  $('wlist').innerHTML=`<p class="empty">${T('errFile')}</p>`});
 }
