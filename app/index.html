@@ -97,7 +97,20 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;bac
 .ticks span{position:absolute;transform:translateX(-50%);white-space:nowrap}
 .ticks span.off{display:none}
 .ticks span:first-child{transform:none}.ticks span:last-child{transform:translateX(-100%)}
-.eras{display:flex;gap:6px;overflow-x:auto;padding:12px 2px 4px;scrollbar-width:thin}
+.eras{position:relative;display:flex;gap:6px;overflow-x:auto;padding:12px 2px 4px;scrollbar-width:thin}
+/* 横にスクロールできるとき、続きがある側の端をぼかす */
+.eras.fr{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 40px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 40px),transparent)}
+.eras.fl{-webkit-mask-image:linear-gradient(90deg,transparent,#000 40px);mask-image:linear-gradient(90deg,transparent,#000 40px)}
+.eras.fl.fr{-webkit-mask-image:linear-gradient(90deg,transparent,#000 40px,#000 calc(100% - 40px),transparent);mask-image:linear-gradient(90deg,transparent,#000 40px,#000 calc(100% - 40px),transparent)}
+/* スマホで地球儀の点をえらんだとき、地球儀の下に出す小さなカード（押すと説明までスクロール） */
+.peek{position:absolute;left:6px;right:66px;bottom:6px;z-index:2;display:flex;align-items:center;gap:4px;border-radius:16px;background:var(--card);color:var(--ink);box-shadow:0 6px 20px #0006}
+.peek[hidden]{display:none}
+.peek .go{flex:1;display:block;text-align:left;border:0;background:transparent;padding:8px 4px 8px 14px;min-height:44px}
+.peek .go .when{display:block;font-size:12px;color:var(--sub)}
+.peek .go b{display:block;font-size:15px;line-height:1.35;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.peek .go .more2{display:block;font-size:12px;color:var(--red);font-weight:700}
+.peek .x{flex:none;width:44px;height:44px;border:0;border-radius:50%;background:transparent;color:var(--sub);font-size:16px}
+@media(min-width:861px){.peek{display:none!important}}
 .eras button{flex:none;min-height:40px;padding:0 13px;border-radius:999px;border:1px solid #ffffff40;background:transparent;color:#fff;font-size:14px;font-weight:700}
 .eras button.on{background:var(--red);border-color:var(--red)}
 .info{grid-area:info;background:var(--card);color:var(--ink);border-radius:20px;padding:20px;align-self:start;box-shadow:0 10px 30px #0003}
@@ -164,6 +177,7 @@ h2 .mk{width:12px;height:12px;border-radius:50%;flex:none;border:2px solid #fff;
     <svg class="top" aria-hidden="true"></svg>
     <div class="loading" id="loading" data-t="loading">できごとを読みこみ中…</div>
     <div class="gbtn tl"><button class="chip jp" id="home" data-t="home">日本にもどる</button></div>
+    <div class="peek" id="peek" hidden></div>
     <div class="gbtn br"><button class="chip" id="zin" data-ta="zin" aria-label="大きくする">＋</button><button class="chip" id="zout" data-ta="zout" aria-label="小さくする">－</button></div>
    </div>
    <div class="time">
@@ -243,6 +257,7 @@ let LANG=qlang==='en'||qlang==='ja'?qlang:store.get('lang')||((navigator.languag
 const I18N={
  ja:{name:'じかんの地球儀',lead:'年を動かすと、そのころ世界で起きたできごとが地球儀に出てくるよ。そのとき日本は何時代だったかな？',helpb:'？ 使い方',helpt:'使い方',close:'閉じる',loading:'できごとを読みこみ中…',home:'日本にもどる',jpera:'日本は',jph:'そのころ日本では',
   globe:'回せる地球儀。白い点は世界のできごと、赤い点は日本のできごと',zin:'大きくする',zout:'小さくする',back1:'1年もどる',fwd1:'1年すすむ',year:'年',cats:'出すできごとの種類',play:'時間を進める',pause:'止める',
+  peekGo:'▼ 説明を見る',peekX:'えらぶのをやめる',
   langb:'English',langl:'en',show:'出すもの',japan:'日本',world:'そのころ世界では',inC:c=>`${c}では`,selected:'えらんだできごと',
   win:(w,n)=>`前後${w}年のできごとを表示中（${n}件）`,more:n=>`もっと見る（あと${n}件）`,textLoading:'説明を読みこみ中…',
   rel:(d,edge,ap)=>{const n=roughN(d,ap);return(n===0?(ap?'このころ':'この年'):d<0?`${ap?'約':''}${n}年前`:`${ap?'約':''}${n}年後`)+(edge==='end'?'に終わり':edge==='start'?'に始まり':'')},
@@ -251,6 +266,7 @@ const I18N={
   gen:d=>` データの作成日：${d}。`,err:'データを読みこめませんでした。ページを開き直してください。',errFile:'データを読みこめませんでした。ファイルを直接開いたときは、ローカルのサーバー（例：npx serve app）から開いてください。'},
  en:{name:'Time Globe',lead:'Move through the years and watch world events appear on the globe. What period was Japan in at the time?',helpb:'? Help',helpt:'How to use',close:'Close',loading:'Loading events…',home:'Back to Japan',jpera:'Japan:',jph:'Meanwhile in Japan',
   globe:'A globe you can spin. White dots are world events, red dots are events in Japan',zin:'Zoom in',zout:'Zoom out',back1:'Back 1 year',fwd1:'Forward 1 year',year:'Year',cats:'Kinds of events to show',play:'Play',pause:'Pause',
+  peekGo:'▼ Read more',peekX:'Deselect',
   langb:'日本語',langl:'ja',show:'Show',japan:'Japan',world:'Meanwhile in the world',inC:c=>`In ${THE.has(c)?'the ':''}${c}`,selected:'Selected event',
   win:(w,n)=>`Showing events within ${w} years (${n})`,more:n=>`Show more (${n} left)`,textLoading:'Loading description…',
   rel:(d,edge,ap)=>{const n=roughN(d,ap),yrs=`${ap?'about ':''}${n} year${n===1?'':'s'}`;const v=edge==='end'?'ended ':edge==='start'?'began ':'';const now=ap?'around this time':'this year';return n===0?(v?v+now:now):`${v}${yrs} ${d<0?(v?'before':'earlier'):'later'}`},
@@ -456,7 +472,8 @@ function fitTicks(){const sp=[...$('ticks').children];sp.forEach(e=>e.classList.
  for(const i of TICK_ORDER){if(!sp[i])continue;if(kept.some(k=>R[i].left<R[k].right+4&&R[k].left<R[i].right+4))sp[i].classList.add('off');else kept.push(i)}}
 renderTicks();new ResizeObserver(fitTicks).observe($('ticks'));document.fonts?.ready.then(fitTicks); // 文字の幅はフォントの読みこみ後に変わる
 $('band').innerHTML=ERAS.filter(e=>e[1]>-3500).map(e=>{const a=y2p(Math.max(-3500,e[0])),b=y2p(Math.min(2026,e[1]));return`<i data-e="${ERAS.indexOf(e)}" style="left:${a/10}%;width:${(b-a)/10}%"></i>`}).join('');
-const renderEras=()=>{$('eras').innerHTML=CHIPS.map(c=>`<button data-y="${c[1]}">${c[LANG==='en'?2:0]}</button>`).join('')};renderEras();
+let lastEra=null; // 最後に見えるようにした時代のボタン
+const renderEras=()=>{$('eras').innerHTML=CHIPS.map(c=>`<button data-y="${c[1]}">${c[LANG==='en'?2:0]}</button>`).join('');lastEra=null};renderEras();
 $('eras').addEventListener('click',ev=>{const b=ev.target.closest('button');if(b){stop();setYear(+b.dataset.y)}});
 
 // ---- カテゴリの絞り込み ----
@@ -519,9 +536,27 @@ function update(){
  $('wlist').innerHTML=list.length?listHTML(list,'w',isSel):empty;
  const shown=S.ev!=null&&document.querySelector(`.info .list .ev[data-i="${S.ev}"]`);
  $('detail').innerHTML=S.ev!=null&&!shown?`<h2>${T('selected')}</h2>`+card(E[S.ev],{d:1}):'';
+ renderPeek();
+ eraIntoView();
  draw();
  saveURL();
 }
+function renderPeek(){const pk=$('peek');
+ if(S.ev==null){pk.hidden=true;pk.innerHTML='';return}
+ const e=E[S.ev];pk.hidden=false;
+ pk.innerHTML=`<button class="go"><span class="when">${whenOf(e)}</span><b>${esc(titleOf(e))}</b><span class="more2">${T('peekGo')}</span></button><button class="x" aria-label="${esc(T('peekX'))}">✕</button>`}
+$('peek').addEventListener('click',ev=>{
+ if(ev.target.closest('.x')){S.ev=null;update();return}
+ const c=document.querySelector('.info .ev.on');
+ if(c){c.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'center'});c.focus({preventScroll:true})}});
+// 時代のボタン：いまの時代のボタンが見えるように横にスクロールする（時代が変わったときだけ。手で動かしたのを邪魔しない）
+function eraIntoView(){const el=$('eras'),b=el.querySelector('button.on');
+ if(b&&b!==lastEra&&el.scrollWidth>el.clientWidth){const r=el.getBoundingClientRect(),br=b.getBoundingClientRect();
+  if(br.left<r.left+40||br.right>r.right-40)el.scrollTo({left:el.scrollLeft+br.left-r.left-(r.width-br.width)/2,behavior:timer?'auto':'smooth'})}
+ lastEra=b;eraFade()}
+function eraFade(){const el=$('eras'),m=el.scrollWidth-el.clientWidth;
+ el.classList.toggle('fl',el.scrollLeft>2);el.classList.toggle('fr',m>2&&el.scrollLeft<m-2)}
+$('eras').addEventListener('scroll',eraFade,{passive:true});addEventListener('resize',eraFade);
 // いまの画面（年・えらんだできごと・出すカテゴリ）をURLに書く。共有したURLで同じ画面が開く
 // 再生中は何度も呼ばれるので、まとめて書く（Safari は replaceState を短い間に何度も呼ぶと止める）
 let urlTimer=null;
